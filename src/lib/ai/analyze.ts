@@ -14,12 +14,14 @@ const analysisSchema = z.object({
   integration: z.number().min(0).max(100),
   policy: z.number().min(0).max(100),
   dynamic_evidence_found: z.boolean(),
-  phase: z.string(),
+  phase: z
+    .string()
+    .describe("Türkçe faz adı, örn: Faz 1 — Temel Uyum"),
   checklist: z.array(
     z.object({
       id: z.string(),
-      title: z.string(),
-      description: z.string(),
+      title: z.string().describe("Türkçe başlık"),
+      description: z.string().describe("Türkçe açıklama"),
       severity: z.enum(["green", "yellow", "red"]),
       dimension: z.enum([
         "architecture",
@@ -28,11 +30,32 @@ const analysisSchema = z.object({
         "integration",
         "policy",
       ]),
-      reason: z.string().nullable(),
+      reason: z
+        .string()
+        .nullable()
+        .describe("Türkçe gerekçe; yoksa null"),
       doc_url: z.string().nullable(),
     }),
   ),
 });
+
+const LANGUAGE_RULE = `
+ZORUNLU DİL KURALI:
+- phase, title, description, reason alanlarının tamamını YALNIZCA Türkçe yaz.
+- Doküman İngilizce olsa bile çıktı Türkçe olacak.
+- İngilizce başlık/açıklama kullanma.
+- Teknik terimler (SLA, RACI, P1, Incident) olduğu gibi kalabilir; cümleler Türkçe olsun.
+`.trim();
+
+function isUnreadableDocument(markdown: string): boolean {
+  const t = markdown.trim();
+  return (
+    !t ||
+    t.startsWith("(PDF ayrıştırılamadı") ||
+    t.startsWith("(boş") ||
+    t.length < 40
+  );
+}
 
 /** Consulting hook: cap metrics/integration when no live evidence */
 export function applyScoreCap(scores: MaturityScores): MaturityScores {
@@ -135,6 +158,36 @@ export async function analyzeDocumentWithAI(params: {
     return demoAnalysis(params.process);
   }
 
+  if (isUnreadableDocument(params.markdown)) {
+    return {
+      maturity_json: applyScoreCap({
+        architecture: 20,
+        governance: 20,
+        metrics: 20,
+        integration: 15,
+        policy: 20,
+        overall: 0,
+        dynamic_evidence_found: false,
+        phase: "Faz 0 — Doküman okunamadı",
+      }),
+      validation_matrix_json: [
+        {
+          id: "parse-1",
+          title: "Doküman metni çıkarılamadı",
+          description:
+            "Yüklenen dosyadan anlamlı metin alınamadı. Tara/scan PDF veya korumalı dosyalarda bu olur. DOCX olarak kaydedip tekrar yükleyin.",
+          severity: "red",
+          dimension: "architecture",
+          reason:
+            "PDF/OCR veya ayrıştırma hatası — model düşüklüğü değil, metin çıkarma sorunu.",
+          doc_url: null,
+        },
+      ],
+      synthesis_json: null,
+      data_quality_json: null,
+    };
+  }
+
   const userPrompt = params.userPromptTemplate
     .replace("{{platform}}", params.platform)
     .replace("{{process}}", params.process)
@@ -147,8 +200,8 @@ export async function analyzeDocumentWithAI(params: {
   const { output } = await generateText({
     model,
     output: Output.object({ schema: analysisSchema }),
-    system: params.systemPrompt,
-    prompt: userPrompt,
+    system: `${params.systemPrompt}\n\n${LANGUAGE_RULE}`,
+    prompt: `${userPrompt}\n\n${LANGUAGE_RULE}`,
   });
 
   if (!output) {
