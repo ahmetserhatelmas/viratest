@@ -37,7 +37,19 @@ export default function UploadPage() {
       method: "POST",
       body: fd,
     });
-    const data = await res.json();
+    const text = await res.text();
+    let data: { error?: string; transactionId?: string } = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      setError(
+        res.ok
+          ? "Sunucu beklenmeyen yanıt verdi."
+          : `Sunucu hatası (${res.status}). Supabase migration ve Vercel env’leri kontrol edin.`,
+      );
+      setLoading(false);
+      return;
+    }
     setLoading(false);
     if (!res.ok) {
       setError(data.error || "Yükleme başarısız");

@@ -16,18 +16,27 @@ function LoginForm() {
     setLoading(true);
     setError(null);
     const fd = new FormData(e.currentTarget);
-    const supabase = createClient();
-    const { error: err } = await supabase.auth.signInWithPassword({
-      email: String(fd.get("email")),
-      password: String(fd.get("password")),
-    });
-    setLoading(false);
-    if (err) {
-      setError(err.message);
-      return;
+    try {
+      const supabase = createClient();
+      const { error: err } = await supabase.auth.signInWithPassword({
+        email: String(fd.get("email")),
+        password: String(fd.get("password")),
+      });
+      if (err) {
+        setError(err.message);
+        return;
+      }
+      router.push(search.get("next") || "/dashboard");
+      router.refresh();
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Giriş başarısız. Vercel ortam değişkenlerini kontrol edin.",
+      );
+    } finally {
+      setLoading(false);
     }
-    router.push(search.get("next") || "/dashboard");
-    router.refresh();
   }
 
   return (

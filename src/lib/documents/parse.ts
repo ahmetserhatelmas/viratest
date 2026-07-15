@@ -1,5 +1,4 @@
 import mammoth from "mammoth";
-import { PDFParse } from "pdf-parse";
 
 type MammothMarkdown = {
   convertToMarkdown: (input: {
@@ -14,23 +13,31 @@ export async function fileToMarkdown(
   const lower = filename.toLowerCase();
 
   if (lower.endsWith(".docx") || lower.endsWith(".doc")) {
-    const api = mammoth as unknown as MammothMarkdown;
-    if (typeof api.convertToMarkdown === "function") {
-      const result = await api.convertToMarkdown({ buffer });
+    try {
+      const api = mammoth as unknown as MammothMarkdown;
+      if (typeof api.convertToMarkdown === "function") {
+        const result = await api.convertToMarkdown({ buffer });
+        return result.value?.trim() || "(boş doküman)";
+      }
+      const result = await mammoth.extractRawText({ buffer });
       return result.value?.trim() || "(boş doküman)";
+    } catch (err) {
+      console.error("docx parse error", err);
+      throw new Error(
+        "DOCX okunamadı. Dosyayı yeniden kaydedip tekrar deneyin.",
+      );
     }
-    const result = await mammoth.extractRawText({ buffer });
-    return result.value?.trim() || "(boş doküman)";
   }
 
   if (lower.endsWith(".pdf")) {
     try {
+      const { PDFParse } = await import("pdf-parse");
       const parser = new PDFParse({ data: buffer });
       const result = await parser.getText();
       return result.text?.trim() || "(boş PDF)";
     } catch (err) {
       console.error("pdf-parse error", err);
-      return "(PDF ayrıştırılamadı)";
+      return "(PDF ayrıştırılamadı — metin çıkarılamadı)";
     }
   }
 

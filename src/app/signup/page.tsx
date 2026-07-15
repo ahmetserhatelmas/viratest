@@ -21,22 +21,31 @@ export default function SignupPage() {
     const last_name = String(fd.get("last_name"));
     const company_name = String(fd.get("company_name"));
 
-    const supabase = createClient();
-    const { error: err } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { first_name, last_name, company_name },
-      },
-    });
+    try {
+      const supabase = createClient();
+      const { error: err } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { first_name, last_name, company_name },
+        },
+      });
 
-    setLoading(false);
-    if (err) {
-      setError(err.message);
-      return;
+      if (err) {
+        setError(err.message);
+        return;
+      }
+      router.push("/onboarding");
+      router.refresh();
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Kayıt başarısız. Vercel ortam değişkenlerini kontrol edin.",
+      );
+    } finally {
+      setLoading(false);
     }
-    router.push("/onboarding");
-    router.refresh();
   }
 
   return (
