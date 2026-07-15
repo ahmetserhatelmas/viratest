@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Vira AI Auditor
 
-## Getting Started
+ITSM süreç denetim platformu — **Next.js 16 + Supabase + Vercel AI SDK**.
 
-First, run the development server:
+Dokümandaki Standard / Growth / Enterprise katmanlarının MVP iskeleti.
+
+## Mimari eşleme
+
+| Doküman | Bu repo |
+|---------|---------|
+| PostgreSQL | Supabase Postgres + RLS |
+| S3 | Supabase Storage (`documents`) |
+| Auth | Supabase Auth |
+| n8n analizi | AI Gateway (`openai/gpt-5.4`) **veya** opsiyonel n8n webhook |
+| BullMQ | Aynı request içinde async analiz + status poll (kuyruk eklenebilir) |
+| Stripe/Iyzico | `/api/payments/webhook` (+ demo unlock) |
+
+## Kurulum
+
+1. [Supabase](https://supabase.com) projesi oluşturun.
+2. SQL Editor’da `supabase/migrations/001_initial_schema.sql` çalıştırın.
+3. Env:
+
+```bash
+cp .env.example .env.local
+```
+
+Doldurun: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`.
+
+4. `DEMO_MODE=true` ile LLM anahtarı olmadan örnek checklist üretilir. Gerçek AI için:
+
+```env
+DEMO_MODE=false
+AI_GATEWAY_API_KEY=...
+```
+
+5. Geliştirme:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+6. Admin prompt ekranı için SQL:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```sql
+UPDATE profiles SET role = 'admin' WHERE email = 'siz@firma.com';
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Akışlar
 
-## Learn More
+- **Standard:** Kayıt → Onboarding (ITSM) → Doküman yükle → PII mask → analiz → checklist
+- **Growth:** Tier kilidi (blur) → Excel şablon → kalite skoru + SLA sızıntısı + sahipsiz efor
+- **n8n:** `N8N_STANDARD_WEBHOOK_URL` doluysa built-in AI yerine webhook; sonuç `POST /api/webhooks/n8n`
 
-To learn more about Next.js, take a look at the following resources:
+## Sonraki adımlar (Enterprise)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Canlı ITSM credential + cron
+- Onay kuyruğu (`approval_requests`) → Change Request API
+- Yıllık sentetik test raporu
+- Redis/BullMQ veya Inngest kuyruğu
